@@ -1,0 +1,7 @@
+{
+  "name": "familiar",
+  "owner": { "name": "Wizherd" },
+  "plugins": [
+    { "name": "face", "source": "./", "description": "A face for Claude Code, beside the chat" }
+  ]
+}

@@ -1,0 +1,45 @@
+import { expect, test } from 'claude-code/testing'
+const PANE = { plugin: 'face', component: 'Pane', requestId: 'face', surface: 'terminal', props: { title: 'Claude', isFocused: false, bodyColumns: 44, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} } } as const
+
+test('it draws a face, follows the work, and hands every result on untouched', async ($, on) => {
+  on('command.register', () => ({ value: { command: 'face' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('tool.call', (_, e) => (e.tool === 'Read' ? { result: { ok: 1 } } : { result: { bad: 1 }, isError: true }) as never)
+  on('store.get', () => ({ value: 'Bear' }) as never)
+  on('store.set', () => ({ value: undefined }) as never)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE })
+  const picture = await ui.find({ type: 'Raster' })
+  expect(picture !== undefined).toBe(true)
+  const dome = await ui.find({ type: 'Button', text: /Dome/ })
+  expect(dome !== undefined).toBe(true)
+  // the mood word is the panel's own text under the picture, and Off is in the menu
+  expect((await ui.find({ type: 'Text', text: /calm|listening|thinking|working|dozing/ })) !== undefined).toBe(true)
+  expect((await ui.find({ type: 'Button', text: /Off/ })) !== undefined).toBe(true)
+  const read = await $.tool.call({ tool: 'Read', file_path: '/x' } as never)
+  expect(JSON.stringify(read)).toContain('ok')
+  const bash = await $.tool.call({ tool: 'Bash', command: 'false' } as never)
+  expect(JSON.stringify(bash)).toContain('bad')
+  await ui.unmount()
+})
+
+test('off closes the panel and stays off, on brings it back', async ($, on) => {
+  const kept: Record<string, unknown> = {}, calls: string[] = []
+  on('command.register', () => ({ value: { command: 'face' } }))
+  on('ui.open', () => { calls.push('open'); return { value: { isPlaced: true } } })
+  on('ui.close', () => { calls.push('close'); return { value: undefined } as never })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('store.get', (_, e) => ({ value: kept[(e as { key: string }).key] }) as never)
+  on('store.set', (_, e) => { const { key, value } = e as { key: string; value: unknown }; kept[key] = value; return { value: undefined } as never })
+  const run = (args: string) => $.command.run({ command: 'face', args } as never)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(calls.join()).toBe('open')
+  await run('off')
+  expect(calls.join()).toBe('open,close'); expect(kept.off).toBe(true)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(calls.join()).toBe('open,close')
+  await run('sentinel')
+  expect(calls.join()).toBe('open,close,open'); expect(kept.off).toBe(false); expect(kept.avatar).toBe('Sentinel')
+})

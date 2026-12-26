@@ -1,0 +1,6 @@
+{
+  "name": "face",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "A small glowing face beside the chat that shows what Claude is doing and how it is going"
+}
